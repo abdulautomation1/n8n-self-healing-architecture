@@ -1,0 +1,208 @@
+{
+  "name": "Circuit Breaker Error Handler with Exponential Backoff",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "334f4ad3-39df-4375-970f-ee5e372754ea",
+      "name": "Error Recovery Trigger",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        256,
+        1200
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "retry_count",
+              "value": "={{ $json.retry_count ? $json.retry_count + 1 : 1 }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2f26753f-a104-413a-8c30-e3b0d90b1b08",
+      "name": "Track Retry Count",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        480,
+        1200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "id-1",
+              "leftValue": "={{ $json.retry_count }}",
+              "rightValue": "3",
+              "operator": {
+                "type": "number",
+                "operation": "lte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d70afe2c-e28f-48ca-97ac-ac6975d71ed0",
+      "name": "Check Retry Limit",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        704,
+        1200
+      ]
+    },
+    {
+      "parameters": {
+        "amount": "={{ Math.pow(2, $json.retry_count) * 60 }}"
+      },
+      "id": "0eba7239-f5a0-4181-bf73-4503269f6994",
+      "name": "Exponential Backoff Delay",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        256,
+        304
+      ],
+      "webhookId": "31c9e87c-df5b-4b9b-b268-00b2f88147a5"
+    },
+    {
+      "parameters": {
+        "workflowId": "<__PLACEHOLDER_VALUE__parent_workflow_id__>",
+        "options": {}
+      },
+      "id": "b5818345-ae23-4745-97b1-04a9f27c8c4b",
+      "name": "Retry Parent Workflow",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        256,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "<__PLACEHOLDER_VALUE__devops_slack_channel__>"
+        },
+        "text": "=🚨 CRITICAL: Workflow {{ $workflow.id }} failed after 3 retry attempts. Manual intervention required. Error: {{ $json.error || 'Unknown error' }}",
+        "otherOptions": {}
+      },
+      "id": "1fcd7033-868a-4101-be28-b311e3d8f0c4",
+      "name": "Alert DevOps Team",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        256,
+        752
+      ],
+      "webhookId": "253a13fb-6d65-45ad-a97c-5ee8d6beeb56"
+    },
+    {
+      "parameters": {},
+      "id": "4d2df00d-48b1-41b0-bf28-6ad481eb818e",
+      "name": "Workflow Terminated",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        256,
+        976
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Error Recovery Trigger": {
+      "main": [
+        [
+          {
+            "node": "Track Retry Count",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Track Retry Count": {
+      "main": [
+        [
+          {
+            "node": "Check Retry Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Retry Limit": {
+      "main": [
+        [
+          {
+            "node": "Exponential Backoff Delay",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Alert DevOps Team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Exponential Backoff Delay": {
+      "main": [
+        [
+          {
+            "node": "Retry Parent Workflow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert DevOps Team": {
+      "main": [
+        [
+          {
+            "node": "Workflow Terminated",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "5d782b21-6019-4cb4-8b6a-ac55a09a5cf9",
+  "meta": {
+    "instanceId": "7d924a59d79f92622d789afb240f58e1d83cfee44ce3ca707d2141ab77f664d6"
+  },
+  "id": "kvl1CiBybymXmoLG",
+  "tags": []
+}
